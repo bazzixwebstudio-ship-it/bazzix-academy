@@ -31,6 +31,7 @@ app.use(
         defaultSrc: ["'self'"],
         scriptSrc: ["'self'"],
         styleSrc: ["'self'"],
+        styleSrcAttr: ["'unsafe-inline'"], // small style="" tweaks in the page; scripts stay locked down
         imgSrc: ["'self'", 'data:', 'https:'],
         connectSrc: ["'self'"],
         frameSrc: ['https://www.youtube-nocookie.com', 'https://player.vimeo.com'],
@@ -52,8 +53,9 @@ const siteDir = fs.existsSync(path.join(__dirname, 'public', 'index.html'))
   ? path.join(__dirname, 'public')
   : __dirname;
 app.get('/', (_req, res) => res.sendFile(path.join(siteDir, 'index.html')));
-app.get('/styles.css', (_req, res) => res.sendFile(path.join(siteDir, 'styles.css')));
-app.get('/app.js', (_req, res) => res.sendFile(path.join(siteDir, 'app.js')));
+['styles.css', 'app.js', 'logo.png'].forEach((name) => {
+  app.get('/' + name, (_req, res) => res.sendFile(path.join(siteDir, name), { maxAge: '1h' }));
+});
 
 // ---------- helpers ----------
 const clean = (v, max) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
@@ -147,6 +149,12 @@ app.post('/api/auth/logout', (_req, res) => {
 });
 
 app.get('/api/auth/me', (req, res) => res.json({ user: req.user ? publicUser(req.user) : null }));
+
+// Community invite link (e.g. WhatsApp). Only shown to logged-in students.
+app.get('/api/config', (req, res) => {
+  const url = (process.env.COMMUNITY_URL || '').trim();
+  res.json({ community_url: req.user && isHttpUrl(url) ? url : null });
+});
 
 // ---------- courses (students) ----------
 function courseRows(user, onlyEnrolled = false) {

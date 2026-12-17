@@ -36,6 +36,9 @@ In `.env`, set at least:
 
 Log in with your admin email and you will see an **Admin** link in the menu.
 
+Optional: set `COMMUNITY_URL` to your WhatsApp community invite link. Logged-in students
+then see a "Join the Bazzix Tech Hub community" card. Leave it empty to hide the card.
+
 ## Adding a class
 
 1. Admin > **New class** > fill in title, description, level > Create

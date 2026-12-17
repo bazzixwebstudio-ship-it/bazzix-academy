@@ -6,6 +6,12 @@
   const $nav = document.getElementById('nav');
   document.getElementById('year').textContent = new Date().getFullYear();
 
+  // Ignore empty slots (null/false) so they never show up as the text "null".
+  for (const el of [$app, $nav]) {
+    const original = el.replaceChildren.bind(el);
+    el.replaceChildren = (...kids) => original(...kids.flat().filter((k) => k != null && k !== false));
+  }
+
   // Build DOM safely (text is never parsed as HTML).
   function h(tag, attrs, ...kids) {
     const el = document.createElement(tag);
@@ -78,10 +84,25 @@
 
   // ---------- state ----------
   let user = null;
+  let communityUrl = null;
+
+  async function loadConfig() {
+    try { communityUrl = (await api('GET', '/api/config')).community_url || null; } catch { communityUrl = null; }
+  }
 
   async function refreshUser() {
     try { user = (await api('GET', '/api/auth/me')).user; } catch { user = null; }
+    await loadConfig();
     renderNav();
+  }
+
+  function communityCard() {
+    if (!user || !communityUrl) return null;
+    return h('div', { class: 'community' },
+      h('div', null,
+        h('b', null, 'Join the Bazzix Tech Hub community'),
+        h('span', null, 'Get class updates and announcements, and chat with other students.')),
+      h('a', { class: 'btn accent', href: communityUrl, target: '_blank', rel: 'noopener noreferrer' }, 'Join on WhatsApp'));
   }
 
   function renderNav() {
@@ -103,6 +124,7 @@
   async function logout() {
     await api('POST', '/api/auth/logout');
     user = null;
+    communityUrl = null;
     renderNav();
     location.hash = '#/';
     toast('You have been logged out.');
@@ -139,13 +161,16 @@
     const { courses } = await api('GET', '/api/courses');
     $app.replaceChildren(
       h('section', { class: 'hero' },
-        h('div', { class: 'eyebrow' }, 'Bazzix Web Studio presents'),
-        h('h1', null, 'Learn to build for the web, from people who do it every day.'),
-        h('p', null, 'Create your free account, enrol in a class and join live sessions or watch recorded lessons whenever you like.'),
-        h('div', { class: 'actions' },
-          user
-            ? h('a', { class: 'btn accent', href: '#/dashboard' }, 'Go to my classes')
-            : [h('a', { class: 'btn accent', href: '#/register' }, 'Register free'), h('a', { class: 'btn ghost', style: 'color:#fff;border-color:rgba(255,255,255,.35)', href: '#/login' }, 'I already have an account')])),
+        h('div', { class: 'hero-text' },
+          h('div', { class: 'eyebrow' }, 'Bazzix Web Development Studio presents'),
+          h('h1', null, 'Learn to build for the web, from people who do it every day.'),
+          h('p', null, 'Create your free account, enrol in a class and join live sessions or watch recorded lessons whenever you like.'),
+          h('div', { class: 'actions' },
+            user
+              ? h('a', { class: 'btn accent', href: '#/dashboard' }, 'Go to my classes')
+              : [h('a', { class: 'btn accent', href: '#/register' }, 'Register free'), h('a', { class: 'btn ghost', href: '#/login' }, 'I already have an account')])),
+        h('img', { class: 'hero-logo', src: '/logo.png', alt: 'Bazzix Web Development Studio logo', width: 250, height: 250 })),
+      communityCard(),
       h('div', { class: 'perks' },
         h('div', { class: 'perk' }, h('b', null, 'Live classes'), h('span', null, 'Join sessions with your instructor and ask questions in real time.')),
         h('div', { class: 'perk' }, h('b', null, 'Recorded lessons'), h('span', null, 'Watch at your own pace and revisit anything you missed.')),
@@ -170,6 +195,7 @@
         try {
           const r = await api('POST', isReg ? '/api/auth/register' : '/api/auth/login', fd);
           user = r.user;
+          await loadConfig();
           renderNav();
           toast(isReg ? `Welcome, ${user.name.split(' ')[0]}!` : 'Welcome back!');
           const next = sessionStorage.getItem('afterLogin');
@@ -212,6 +238,7 @@
     const { courses } = await api('GET', '/api/my-courses');
     $app.replaceChildren(
       h('div', { class: 'section-head' }, h('div', null, h('h1', { style: 'font-size:2rem;margin:0' }, `Hi ${user.name.split(' ')[0]} 👋`), h('p', { class: 'muted', style: 'margin:4px 0 0' }, 'Your enrolled classes'))),
+      communityCard(),
       courses.length
         ? h('div', { class: 'grid' }, courses.map(courseCard))
         : h('div', { class: 'empty' }, h('p', null, "You haven't enrolled in any class yet."), h('a', { class: 'btn accent', href: '#/' }, 'Browse classes')));
@@ -398,7 +425,7 @@
         typeSel.addEventListener('change', sync);
 
         const f = h('form', {
-          novalidate: true, class: 'panel', style: 'background:#faf8f4;margin-bottom:16px',
+          novalidate: true, class: 'panel inset',
           onsubmit: async (ev) => {
             ev.preventDefault();
             setError(e2, '');
